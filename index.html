@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>色彩心理 & ムード パレット エクスプローラー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .swatch { width: 48px; height: 48px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s; }
+  .swatch:hover { transform: scale(1.1); border-color: #6366f1; }
+  .copy-btn { transition: background 0.2s; }
+  input[type=range] { accent-color: #6366f1; }
+  .hue-slider { background: linear-gradient(to right, #f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans">
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <h1 class="text-2xl font-bold text-center mb-2">色彩心理 &amp; ムード パレット エクスプローラー</h1>
+  <p class="text-center text-gray-400 text-sm mb-8">色相・彩度・明度を選択して、心理効果とカラーパレットを探索しましょう</p>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Left: Controls -->
+    <div class="bg-gray-900 rounded-2xl p-6 space-y-5">
+      <h2 class="text-lg font-semibold">カラー選択</h2>
+
+      <div>
+        <label class="block text-sm text-gray-400 mb-1">色相 (Hue) <span id="hue-val" class="text-white font-mono">180</span>°</label>
+        <input id="hue" type="range" min="0" max="360" value="180" class="w-full h-3 rounded-full hue-slider appearance-none cursor-pointer" aria-label="色相スライダー">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-1">彩度 (Saturation) <span id="sat-val" class="text-white font-mono">70</span>%</label>
+        <input id="sat" type="range" min="0" max="100" value="70" class="w-full cursor-pointer" aria-label="彩度スライダー">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400 mb-1">明度 (Lightness) <span id="lig-val" class="text-white font-mono">50</span>%</label>
+        <input id="lig" type="range" min="5" max="95" value="50" class="w-full cursor-pointer" aria-label="明度スライダー">
+      </div>
+
+      <!-- Color preview -->
+      <div id="color-preview" class="w-full h-32 rounded-xl border border-gray-700 flex items-center justify-center" role="img" aria-label="選択色プレビュー">
+        <span id="preview-label" class="text-sm font-mono bg-black/40 px-3 py-1 rounded-full">#000000</span>
+      </div>
+
+      <!-- Color values -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between bg-gray-800 rounded-lg px-3 py-2">
+          <span class="text-xs text-gray-400">HEX</span>
+          <span id="hex-val" class="font-mono text-sm">#000000</span>
+          <button onclick="copyVal('hex-val')" class="copy-btn text-xs bg-indigo-600 hover:bg-indigo-500 px-2 py-1 rounded" aria-label="HEX値をコピー">コピー</button>
+        </div>
+        <div class="flex items-center justify-between bg-gray-800 rounded-lg px-3 py-2">
+          <span class="text-xs text-gray-400">RGB</span>
+          <span id="rgb-val" class="font-mono text-sm">rgb(0,0,0)</span>
+          <button onclick="copyVal('rgb-val')" class="copy-btn text-xs bg-indigo-600 hover:bg-indigo-500 px-2 py-1 rounded" aria-label="RGB値をコピー">コピー</button>
+        </div>
+        <div class="flex items-center justify-between bg-gray-800 rounded-lg px-3 py-2">
+          <span class="text-xs text-gray-400">HSL</span>
+          <span id="hsl-val" class="font-mono text-sm">hsl(0,0%,0%)</span>
+          <button onclick="copyVal('hsl-val')" class="copy-btn text-xs bg-indigo-600 hover:bg-indigo-500 px-2 py-1 rounded" aria-label="HSL値をコピー">コピー</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Psychology -->
+    <div class="bg-gray-900 rounded-2xl p-6 space-y-5">
+      <h2 class="text-lg font-semibold">心理効果 <span id="emotion-badge" class="text-sm font-normal bg-indigo-700 px-2 py-0.5 rounded-full ml-2"></span></h2>
+
+      <div id="emotion-bars" class="space-y-3"></div>
+
+      <div>
+        <h3 class="text-sm font-semibold text-gray-300 mb-2">適したシーン</h3>
+        <div id="scenes" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-semibold text-gray-300 mb-2">カラーの性質</h3>
+        <p id="color-desc" class="text-sm text-gray-400 leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Palette section -->
+  <div class="bg-gray-900 rounded-2xl p-6 mt-6">
+    <h2 class="text-lg font-semibold mb-4">関連カラーパレット</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div>
+        <h3 class="text-sm text-gray-400 mb-2">補色 (Complementary)</h3>
+        <div id="complementary" class="flex gap-2 flex-wrap"></div>
+      </div>
+      <div>
+        <h3 class="text-sm text-gray-400 mb-2">類似色 (Analogous)</h3>
+        <div id="analogous" class="flex gap-2 flex-wrap"></div>
+      </div>
+      <div>
+        <h3 class="text-sm text-gray-400 mb-2">トライアド (Triadic)</h3>
+        <div id="triadic" class="flex gap-2 flex-wrap"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-6 right-6 bg-indigo-600 text-white px-4 py-2 rounded-lg opacity-0 transition-opacity duration-300 pointer-events-none" role="status" aria-live="polite"></div>
+
+<script>
+const PSYCHOLOGY = [
+  { hMin:0, hMax:15,   name:'レッド',    emotion:'情熱・興奮・エネルギー', excitement:95, calm:10, trust:40, creativity:55,
+    scenes:['スポーツブランド','緊急通知','食欲増進（レストラン）','セール広告'],
+    desc:'赤は最も強い感情を引き起こす色。興奮と情熱を象徴し、注意を引き付ける力が強い。長時間の使用は疲労感を生む場合がある。' },
+  { hMin:15, hMax:45,  name:'オレンジ',  emotion:'活気・友好・温もり',    excitement:80, calm:25, trust:50, creativity:75,
+    scenes:['子ども向けコンテンツ','食品ブランド','エネルギー飲料','行動喚起ボタン'],
+    desc:'オレンジは社交性と楽しさを促進する色。赤ほど攻撃的でなく、親しみやすさと活気を演出する。創造性を刺激する効果もある。' },
+  { hMin:45, hMax:70,  name:'イエロー',  emotion:'希望・幸福・注意',       excitement:70, calm:30, trust:45, creativity:80,
+    scenes:['注意喚起サイン','子ども向けUI','アイデア・創造系ブランド','ポジティブ訴求'],
+    desc:'黄色は幸福感と楽観性の色。視認性が非常に高く、注意を引くが過度な使用は不安を生む。明るい希望感を演出するのに適している。' },
+  { hMin:70, hMax:150, name:'グリーン',  emotion:'自然・安心・成長・調和', excitement:35, calm:80, trust:70, creativity:55,
+    scenes:['環境・サステナブルブランド','健康・ウェルネス','金融（安全性訴求）','リラクゼーション'],
+    desc:'緑は自然と調和を象徴し、最もバランスの取れた色。心理的なストレスを軽減し、安心感と成長を感じさせる。' },
+  { hMin:150, hMax:200,name:'シアン',    emotion:'清潔・開放・革新',       excitement:40, calm:70, trust:65, creativity:65,
+    scenes:['テクノロジー企業','医療・衛生','スパ・リゾート','清涼感訴求'],
+    desc:'シアンは清潔感と革新性を組み合わせた色。開放的で軽やかな印象を与え、テクノロジーブランドに多く採用される。' },
+  { hMin:200, hMax:250,name:'ブルー',    emotion:'信頼・冷静・知性・誠実', excitement:20, calm:85, trust:95, creativity:45,
+    scenes:['金融・銀行','ソーシャルメディア','企業コーポレートサイト','医療機関'],
+    desc:'青は最も信頼感を与える色。冷静さと知性を象徴し、プロフェッショナリズムを演出する。世界中で最も人気の高い色の一つ。' },
+  { hMin:250, hMax:290,name:'パープル',  emotion:'高貴・神秘・創造・瞑想', excitement:50, calm:55, trust:55, creativity:90,
+    scenes:['高級ブランド','スピリチュアル系','クリエイティブエージェンシー','美容コスメ'],
+    desc:'紫は歴史的に高貴さと神秘を象徴する色。創造性と精神性を刺激し、高級感と独自性を演出する。' },
+  { hMin:290, hMax:330,name:'ピンク',    emotion:'愛情・優しさ・夢・ロマンス',excitement:55, calm:60, trust:50, creativity:65,
+    scenes:['ファッション・美容','恋愛関連コンテンツ','子ども向け（女の子向け）','スイーツブランド'],
+    desc:'ピンクは優しさと愛情の色。柔らかく温かみがあり、ロマンティックな雰囲気を演出する。近年はジェンダーを超えて広く使われる。' },
+  { hMin:330, hMax:360,name:'ローズ',   emotion:'情熱・優雅・感謝',       excitement:70, calm:45, trust:45, creativity:60,
+    scenes:['ラグジュアリーブランド','記念日・お祝い','ファインダイニング','バレンタイン系'],
+    desc:'ローズは赤とピンクの中間で、情熱と優雅さを兼ね備える。感謝と特別感を演出する高貴な印象を持つ。' },
+];
+
+// Saturation-based modifiers
+const SAT_MOD = {
+  calm: s => s < 20 ? +20 : s < 50 ? +5 : 0,
+  excitement: s => s > 80 ? +15 : s < 30 ? -15 : 0,
+};
+const LIG_MOD = {
+  calm: l => l > 80 ? +15 : l < 20 ? -10 : 0,
+};
+
+function hslToRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h/30) % 12;
+  const a = s * Math.min(l, 1-l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n)-3, Math.min(9-k(n), 1)));
+  return [Math.round(f(0)*255), Math.round(f(8)*255), Math.round(f(4)*255)];
+}
+function rgbToHex(r, g, b) {
+  return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+function getPsych(h, s, l) {
+  const hNorm = ((h % 360) + 360) % 360;
+  for (const p of PSYCHOLOGY) {
+    if (hNorm >= p.hMin && hNorm < p.hMax) return p;
+  }
+  return PSYCHOLOGY[0];
+}
+function makeSwatch(h, s, l, label) {
+  const [r,g,b] = hslToRgb(h,s,l);
+  const hex = rgbToHex(r,g,b);
+  const el = document.createElement('div');
+  el.className = 'swatch';
+  el.style.background = `hsl(${h},${s}%,${l}%)`;
+  el.title = `${label}: ${hex}`;
+  el.setAttribute('role','button');
+  el.setAttribute('tabindex','0');
+  el.setAttribute('aria-label', `${label} ${hex}`);
+  el.addEventListener('click', () => {
+    document.getElementById('hue').value = h;
+    document.getElementById('sat').value = s;
+    document.getElementById('lig').value = l;
+    update();
+  });
+  el.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' ') el.click(); });
+  return el;
+}
+
+function update() {
+  const h = +document.getElementById('hue').value;
+  const s = +document.getElementById('sat').value;
+  const l = +document.getElementById('lig').value;
+  document.getElementById('hue-val').textContent = h;
+  document.getElementById('sat-val').textContent = s;
+  document.getElementById('lig-val').textContent = l;
+
+  const [r,g,b] = hslToRgb(h,s,l);
+  const hex = rgbToHex(r,g,b);
+  document.getElementById('hex-val').textContent = hex;
+  document.getElementById('rgb-val').textContent = `rgb(${r}, ${g}, ${b})`;
+  document.getElementById('hsl-val').textContent = `hsl(${h}, ${s}%, ${l}%)`;
+  document.getElementById('color-preview').style.background = `hsl(${h},${s}%,${l}%)`;
+  document.getElementById('preview-label').textContent = hex;
+  // text contrast
+  const luminance = 0.299*r + 0.587*g + 0.114*b;
+  document.getElementById('preview-label').style.color = luminance > 140 ? '#000' : '#fff';
+
+  // Psychology
+  const p = getPsych(h, s, l);
+  document.getElementById('emotion-badge').textContent = p.name;
+  // apply modifiers
+  const emotions = {
+    '興奮・エネルギー': Math.min(100, Math.max(0, p.excitement + (SAT_MOD.excitement(s)||0))),
+    '冷静・安定':       Math.min(100, Math.max(0, p.calm + (SAT_MOD.calm(s)||0) + (LIG_MOD.calm(l)||0))),
+    '信頼・誠実':       Math.min(100, Math.max(0, p.trust)),
+    '創造性':           Math.min(100, Math.max(0, p.creativity)),
+  };
+  const barColors = ['bg-red-500','bg-blue-500','bg-green-500','bg-purple-500'];
+  const barsEl = document.getElementById('emotion-bars');
+  barsEl.innerHTML = '';
+  Object.entries(emotions).forEach(([name, val], i) => {
+    const div = document.createElement('div');
+    div.innerHTML = `<div class="flex justify-between text-xs text-gray-400 mb-1"><span></span><span></span></div><div class="h-2 bg-gray-700 rounded-full overflow-hidden"><div class="${barColors[i]} h-full rounded-full transition-all duration-500" style="width:${val}%"></div></div>`;
+    div.querySelector('span:first-child').textContent = name;
+    div.querySelector('span:last-child').textContent = val + '%';
+    barsEl.appendChild(div);
+  });
+
+  // Scenes
+  const scenesEl = document.getElementById('scenes');
+  scenesEl.innerHTML = '';
+  p.scenes.forEach(sc => {
+    const span = document.createElement('span');
+    span.className = 'text-xs bg-gray-800 text-gray-300 px-2 py-1 rounded-full';
+    span.textContent = sc;
+    scenesEl.appendChild(span);
+  });
+  document.getElementById('color-desc').textContent = p.desc;
+
+  // Palettes
+  const compH = (h + 180) % 360;
+  const anaH1 = (h + 30) % 360;
+  const anaH2 = (h - 30 + 360) % 360;
+  const triH1 = (h + 120) % 360;
+  const triH2 = (h + 240) % 360;
+
+  const comp = document.getElementById('complementary');
+  comp.innerHTML = '';
+  [h, compH].forEach((ch, i) => comp.appendChild(makeSwatch(ch, s, l, i===0?'選択色':'補色')));
+
+  const ana = document.getElementById('analogous');
+  ana.innerHTML = '';
+  [anaH2, h, anaH1].forEach((ch, i) => ana.appendChild(makeSwatch(ch, s, l, ['類似-30°','選択色','類似+30°'][i])));
+
+  const tri = document.getElementById('triadic');
+  tri.innerHTML = '';
+  [h, triH1, triH2].forEach((ch, i) => tri.appendChild(makeSwatch(ch, s, l, ['選択色','トライアド+120°','トライアド+240°'][i])));
+}
+
+function copyVal(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => showToast('コピーしました: ' + text)).catch(() => showToast('コピー失敗'));
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = '1';
+  setTimeout(() => t.style.opacity = '0', 2000);
+}
+
+['hue','sat','lig'].forEach(id => document.getElementById(id).addEventListener('input', update));
+update();
+</script>
+</body>
+</html>
